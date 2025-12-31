@@ -160,7 +160,7 @@ async function sendWhatsAppText(to, body) {
 async function aiFallbackReply({ userText, session }) {
   // Si no hay API key, no rompas: devuelve un mensaje simple
   if (!process.env.OPENAI_API_KEY) {
-    return "Entiendo. Para continuar, por favor responde lo que te pedí en el mensaje anterior 🙂 (o escribe *REINICIAR*).";
+    return "Entiendo. Para continuar, por favor responde lo que te pedí en el mensaje anterior 🙂 (o escribe *REINICIAR*). Si necesitas más info, la puedes ver en la web: https://www.cornercoffee.cl";
   }
 
   const systemStyle =
@@ -175,6 +175,7 @@ Reglas del flujo:
 - Links:
   - Productos: https://www.cornercoffee.cl
   - Eventos: (si aún no tienes landing, usa) https://www.cornercoffee.cl
+  - Si no sabes algo o la información no está disponible, indica amablemente que puede revisarlo en la web: https://www.cornercoffee.cl
 `;
 
   const stepHint = `Paso actual: ${session.step}. Nombre: ${session.data.nombre || "(no informado)"}. Tipo: ${
@@ -253,6 +254,14 @@ app.post("/webhook", async (req, res) => {
 
     // ================== FLUJO PRINCIPAL ==================
     if (session.step === "welcome") {
+        // Priorizar IA: responde primero como persona y luego continúa con el flujo estructurado
+      if (raw) {
+        const ai = await aiFallbackReply({ userText: raw, session });
+        if (ai) {
+          await sendWhatsAppText(from, ai);
+        }
+      }
+
       session.step = "ask_name";
       reply =
         "Hola!! ¿Cómo estás? Bienvenido a Corner Coffee, soy Juan!\n\n" +
